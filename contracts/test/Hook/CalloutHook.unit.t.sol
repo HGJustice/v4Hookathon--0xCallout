@@ -136,9 +136,9 @@ contract CalloutHookTest is BaseTest {
         );
         int256 noPriceAfter = LMSRLibrary._getNoPrice(noTermAfter, scoreAfter);
 
-        assertLt(afterBet.yesReserves, beforeBet.yesReserves); // pool holds less YES
-        assertGt(yesPriceAfter, yesPriceBefore); // so YES got pricier
-        assertApproxEqAbs(yesPriceAfter + noPriceAfter, 1 ether, 10); // prices sum to 1
+        assertLt(afterBet.yesReserves, beforeBet.yesReserves);
+        assertGt(yesPriceAfter, yesPriceBefore);
+        assertApproxEqAbs(yesPriceAfter + noPriceAfter, 1 ether, 10);
     }
 
     function test_checkScore() external {
@@ -229,7 +229,6 @@ contract CalloutHookTest is BaseTest {
         _createDefaultMarket(user1, 0.015 ether);
         MarketplaceFactory.Marketplace memory market = _getMarket(1);
 
-        // Uniswap wraps hook errors: (hook, hook function, hook's error, HookCallFailed)
         vm.expectRevert(
             abi.encodeWithSelector(
                 CustomRevert.WrappedError.selector,
