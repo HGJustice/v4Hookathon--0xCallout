@@ -63,6 +63,10 @@ We've identified three main problems:
 
 1. **Tag the bot.** See someone on Farcaster (X coming soon) larping about something you know? Tag our bot with the question, a deadline and a bet amount. The bot creates an escrow.
 2. **First to accept.** The first person to accept picks a side and pays the bet plus a small seed for the future market.
+3. **Second to accept.** The second person pays the same bet and takes the other side. This opens a public market straight away, seeded and ready, where anyone can join the argument.
+4. **Both sides hold their position.** Each of you receives tokens worth double your bet if you win: your stake plus your opponent's.
+
+From there, it follows the same propose → finalise → redeem flow as any other market.
 
 ## Architecture Diagram
 
