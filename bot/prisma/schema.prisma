@@ -1,6 +1,7 @@
 generator client {
   provider = "prisma-client-js"
 }
+
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
@@ -9,36 +10,40 @@ datasource db {
 model Cast {
   castHash   String   @id
   authorFid  Int
+  completed  Boolean  @default(false)
   receivedAt DateTime @default(now())
   debate     Debate?
 }
 
 model Debate {
-  id              Int            @id @default(autoincrement())
-  castHash        String         @unique
-  cast            Cast           @relation(fields: [castHash], references: [castHash])
-  chainEscrowId   BigInt?        @unique
-  challengerFid   Int
-  opponentFid     Int
-  challengerAddr  String?
-  opponentAddr    String?
-  claim           String
-  marketDeadline  BigInt
-  joinDeadline    BigInt
-  // draft | open | live | expired | cancelled | resolved
-  status    DebateStatus @default(draft)
-  marketId        BigInt?
-  createdAt       DateTime       @default(now())
-  updatedAt       DateTime       @updatedAt
-  notifications   Notification[]
+  id             Int            @id @default(autoincrement())
+  castHash       String         @unique
+  cast           Cast           @relation(fields: [castHash], references: [castHash])
+  chainEscrowId  BigInt?        @unique
+  escrowTxHash   String?
+  challengerFid  Int
+  opponentFid    Int?
+  opponentHandle String?
+  challengerAddr String?
+  opponentAddr   String?
+  user1Decision  Boolean?
+  claim          String
+  betAmount      String?
+  marketDeadline BigInt
+  joinDeadline   BigInt
+  status         DebateStatus   @default(draft)
+  marketId       BigInt?        @unique
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  notifications  Notification[]
 }
 
 model Notification {
-  debateId  Int
-  kind      String
-  castHash  String?
-  sentAt    DateTime @default(now())
-  debate    Debate   @relation(fields: [debateId], references: [id])
+  debateId Int
+  kind     String
+  castHash String?
+  sentAt   DateTime @default(now())
+  debate   Debate   @relation(fields: [debateId], references: [id])
 
   @@id([debateId, kind])
 }
@@ -47,9 +52,11 @@ model ChainState {
   key   String @id
   value String
 }
+
 enum DebateStatus {
   draft
   open
+  accepted
   live
   expired
   cancelled
