@@ -1,4 +1,6 @@
 
 /src/generated/prisma
 .env*
+!.env.example
 /node_modules
+/dist
