@@ -2,7 +2,7 @@
 // Node runs the TypeScript sources directly; these modules only import types and viem.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isUnsupportedChain, isUserRejection } from "../src/lib/contracts/errorChain.ts";
+import { isRpcUnavailable, isUnsupportedChain, isUserRejection } from "../src/lib/contracts/errorChain.ts";
 import { parseDeadlineParam, toDateTimeLocal } from "../src/lib/markets/create.ts";
 import { isBrowsing, isCreating } from "../src/lib/nav.ts";
 import { parseEthInput } from "../src/lib/format.ts";
@@ -152,6 +152,13 @@ test("isUserRejection / isUnsupportedChain: cancelling is not 'wallet can't swit
   assert.equal(isUnsupportedChain(named("Error", { code: -32002 })), false);
   assert.equal(isUnsupportedChain(new Error("network down")), false);
   assert.equal(isUserRejection("not an error"), false);
+});
+
+test("isRpcUnavailable: timeout and connection errors are retryable", () => {
+  assert.equal(isRpcUnavailable(named("TimeoutError")), true);
+  assert.equal(isRpcUnavailable(named("HttpRequestError")), true);
+  assert.equal(isRpcUnavailable(named("ContractFunctionExecutionError", {}, named("TimeoutError"))), true);
+  assert.equal(isRpcUnavailable(named("ContractFunctionRevertedError")), false);
 });
 
 test("nav: a market page keeps Browse lit, the create page lights only Create", () => {

@@ -1,7 +1,7 @@
 import type { Hash } from "viem";
 import { appChain } from "@/lib/chain";
 import { FEES } from "@/lib/protocol";
-import { causeChain, isUserRejection } from "./errorChain";
+import { causeChain, isRpcUnavailable, isUserRejection } from "./errorChain";
 import type { marketplaceFactoryAbi } from "./generated";
 
 /** Thrown when a transaction is mined but reverts. */
@@ -104,6 +104,9 @@ export function getErrorMessage(error: unknown): string {
   }
   const unavailable = find("MarketsUnavailableError");
   if (unavailable) return unavailable.message;
+  if (isRpcUnavailable(error)) {
+    return `Couldn't reach ${appChain.name}. Check your connection and try again.`;
+  }
   if (find("ConnectorNotConnectedError")) return "Connect a wallet first.";
   if (find("InsufficientFundsError")) return "Not enough ETH to cover this and the network fee.";
   if (find("ChainMismatchError")) return `Switch your wallet to ${appChain.name} and try again.`;
