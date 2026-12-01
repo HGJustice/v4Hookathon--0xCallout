@@ -29,3 +29,7 @@ export const isUnsupportedChain = (error: unknown) =>
       cause.name === "ChainNotConfiguredError" ||
       cause.name === "SwitchChainNotSupportedError",
   );
+
+/** True when a JSON-RPC endpoint did not respond, so the UI can offer a safe retry. */
+export const isRpcUnavailable = (error: unknown) =>
+  causeChain(error).some((cause) => cause.name === "TimeoutError" || cause.name === "HttpRequestError");
