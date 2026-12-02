@@ -70,6 +70,13 @@ const CONTRACT_ERRORS: Record<FactoryErrorName, string> = {
   MarketplaceAlreadyDisputed: "This outcome has already been disputed.",
   DisputedOutcomeCannotBeProposed: "A dispute has to name a different outcome from the one proposed.",
   NotPoolManager: "Unexpected contract error. Please try again.",
+  BotOnlyAccess: "Only the 0xCallout bot can create an escrow.",
+  EscrowMustBeOpen: "This escrow has already been filled.",
+  InsufficientEscrowBetAmount: "Send exactly the listed stake amount to accept this side.",
+  InvalidEMarketplaceID: "This escrow doesn't exist.",
+  NotEnoughSetupEscrowMarket: "The first acceptor must send the stake plus 0.005 ETH for the market seed.",
+  SideAlreadyTaken: "That side is already taken. Choose the opposite side.",
+  HookAddressNotSet: "Unexpected contract configuration error. Please try again.",
 };
 
 const isContractError = (name: string): name is FactoryErrorName => Object.hasOwn(CONTRACT_ERRORS, name);
