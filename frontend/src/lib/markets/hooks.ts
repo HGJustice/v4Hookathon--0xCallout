@@ -4,9 +4,9 @@ import type { Hash } from "viem";
 import { useAccount, useConfig, type Config } from "wagmi";
 import { hashFn } from "wagmi/query";
 import { marketplaceFactory } from "@/lib/contracts/marketplaceFactory";
-import type { Market, MarketData } from "./market";
-import { fetchMarket, fetchMarkets, fetchPoolState, fetchPosition } from "./reads";
-import { createMarket, disputeOutcome, placeBet, proposeOutcome, redeem } from "./writes";
+import type { EscrowMarketData, Market, MarketData } from "./market";
+import { fetchEscrowMarket, fetchMarket, fetchMarketForEscrow, fetchMarkets, fetchPoolState, fetchPosition } from "./reads";
+import { acceptEscrowMarket, createMarket, disputeOutcome, placeBet, proposeOutcome, redeem } from "./writes";
 
 /** Query keys for market data, so a write can refresh everything it may have changed. */
 export const marketKeys = {
@@ -17,6 +17,11 @@ export const marketKeys = {
   position: (id: bigint, account: string) => [...marketKeys.all, "position", id, account] as const,
 };
 
+export const escrowKeys = {
+  all: ["escrow-markets"] as const,
+  detail: (id: bigint) => [...escrowKeys.all, "detail", id] as const,
+};
+
 // Shared by every market query:
 // - queryKeyHashFn: keys hold bigint ids, which TanStack's default hash (JSON.stringify)
 //   can't serialise. (wagmi/query's useQuery sets this too, but loses the data's type.)
@@ -24,7 +29,14 @@ export const marketKeys = {
 //   doesn't re-run the RPC calls each time. Writes invalidate the data straight away.
 // - retry: with no factory address configured the fetchers throw MarketsUnavailableError
 //   without touching the network, so surface it at once (as `error`) instead of retrying.
-const queryOptions = { queryKeyHashFn: hashFn, staleTime: 5_000, retry: marketplaceFactory ? 3 : false } as const;
+const queryOptions = {
+  queryKeyHashFn: hashFn,
+  staleTime: 5_000,
+  // The transport has its own short timeout. One query-level retry tolerates a transient
+  // outage without making a disconnected RPC leave the page loading for minutes.
+  retry: marketplaceFactory ? 1 : false,
+  retryDelay: 1_000,
+} as const;
 
 /** The newest markets, newest first. */
 export function useMarkets({ limit = 50 }: { limit?: number } = {}) {
@@ -45,6 +57,30 @@ export function useMarket(id: bigint | undefined) {
     queryFn: id === undefined ? skipToken : () => fetchMarket(config, id),
   });
 }
+
+/** One escrow by id; `data` is null if no escrow has this id. */
+export function useEscrowMarket(id: bigint | undefined) {
+  const config = useConfig();
+  return useQuery({
+    ...queryOptions,
+    queryKey: escrowKeys.detail(id ?? 0n),
+    queryFn: id === undefined ? skipToken : () => fetchEscrowMarket(config, id),
+    refetchInterval: 5_000,
+  });
+}
+
+export function useEscrowLiveMarketId(escrow: EscrowMarketData | undefined) {
+  const config = useConfig();
+  return useQuery({
+    ...queryOptions,
+    queryKey: ["escrow-live-market", escrow?.eMarketplaceID ?? 0n],
+    queryFn: escrow ? () => fetchMarketForEscrow(config, escrow) : skipToken,
+    enabled: escrow?.status === 1,
+  });
+}
+
+type AcceptEscrowVariables = { escrowId: bigint; decision: boolean; value: bigint };
+export const useAcceptEscrowMarket = () => useEscrowWrite(acceptEscrowMarket);
 
 /** What a market's pool holds and how much of each token exists, for quoting bets. Idle until the market is known. */
 export function usePoolState(market: Pick<Market, "marketplaceID" | "pool" | "yesToken" | "noToken" | "poolManager"> | undefined) {
@@ -131,5 +167,41 @@ function useMarketWrite<Variables, Result>(action: WriteAction<Variables, Result
     resetMutation();
   }, [resetMutation]);
 
+  return { ...mutation, mutate, mutateAsync, reset, hash };
+}
+
+function useEscrowWrite<Result>(action: WriteAction<AcceptEscrowVariables, Result>) {
+  const config = useConfig();
+  const queryClient = useQueryClient();
+  const [hash, setHash] = useState<Hash>();
+  const currentRun = useRef(0);
+  const mutation = useMutation({
+    mutationFn: (variables: AcceptEscrowVariables) => {
+      const run = ++currentRun.current;
+      return action(config, variables, (submitted) => {
+        if (run === currentRun.current) setHash(submitted);
+      });
+    },
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: escrowKeys.all }),
+        queryClient.invalidateQueries({ queryKey: marketKeys.all }),
+        queryClient.invalidateQueries({ queryKey: ["balance"] }),
+      ]),
+  });
+  const { mutate: startMutate, mutateAsync: startMutateAsync, reset: resetMutation } = mutation;
+  const mutate = useCallback<typeof startMutate>((...args) => {
+    setHash(undefined);
+    startMutate(...args);
+  }, [startMutate]);
+  const mutateAsync = useCallback<typeof startMutateAsync>((...args) => {
+    setHash(undefined);
+    return startMutateAsync(...args);
+  }, [startMutateAsync]);
+  const reset = useCallback(() => {
+    currentRun.current++;
+    setHash(undefined);
+    resetMutation();
+  }, [resetMutation]);
   return { ...mutation, mutate, mutateAsync, reset, hash };
 }

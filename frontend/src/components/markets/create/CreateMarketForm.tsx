@@ -11,7 +11,6 @@ import {
   DEADLINE_PRESETS,
   GAS_RESERVE,
   MIN_SEED,
-  PROTOCOL_FEE,
   SEED_PRESETS,
   TITLE_MAX,
   TITLE_MIN,
@@ -30,8 +29,7 @@ type Preset = "custom" | (typeof DEADLINE_PRESETS)[number]["id"];
 const field =
   "w-full rounded-2xl border border-white/15 bg-transparent px-5 text-white placeholder:text-white/30 focus:border-white/50 focus:outline-none";
 const choice = (selected: boolean) =>
-  `h-11 rounded-full border px-4 text-sm ${focusRing} ${
-    selected ? "border-white/60 bg-white/10 text-white" : "border-white/15 text-white/70"
+  `h-11 rounded-full border px-4 text-sm ${focusRing} ${selected ? "border-white/60 bg-white/10 text-white" : "border-white/15 text-white/70"
   }`;
 
 /**
@@ -79,9 +77,23 @@ function Form({ titleParam, deadlineParam }: { titleParam: string | null; deadli
   const tooLow = amount !== null && amount < MIN_SEED;
   const tooMuch = amount !== null && balance.data !== undefined && amount + GAS_RESERVE > balance.data.value;
   const question = title.trim();
-  const canCreate =
-    question.length >= TITLE_MIN && !!deadline && !deadlineProblem && !!amount && !tooLow && !tooMuch && !create.isPending;
-
+  const blocker =
+    question.length < TITLE_MIN
+      ? `The question needs at least ${TITLE_MIN} characters (${question.length} so far).`
+      : !deadline
+        ? "Choose when the market closes."
+        : deadlineProblem
+          ? "Fix the closing time above."
+          : !amount
+            ? "Enter an opening deposit."
+            : tooLow
+              ? "The deposit is below the minimum."
+              : tooMuch
+                ? "The deposit is more than your balance after network fees."
+                : null;
+  const canCreate = blocker === null && !create.isPending;
+  // Only explain a disabled button while idle; a pending, failed or finished attempt has its own status.
+  const showBlocker = !!address && create.isIdle && blocker !== null;
   function submit() {
     // Nothing guards the deadline on-chain, so check it against the real time, not the shared clock.
     const sentAt = readClock();
@@ -101,28 +113,20 @@ function Form({ titleParam, deadlineParam }: { titleParam: string | null; deadli
       }}
       className="mt-10 space-y-8"
     >
-      <Field
+      <textarea
         id="market-question"
-        label="Question"
-        hint="Name the event, the date and how it will be decided."
-        aside={`${title.length}/${TITLE_MAX}`}
-      >
-        <textarea
-          id="market-question"
-          aria-describedby="market-question-note"
-          rows={3}
-          maxLength={TITLE_MAX}
-          value={title}
-          disabled={create.isPending}
-          placeholder="Will ETH close above $10,000 on December 31, 2026?"
-          onChange={(event) => edit(setTitle)(event.target.value.replace(/\s*\n\s*/g, " "))}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") event.preventDefault();
-          }}
-          className={`${field} resize-none py-4 font-display text-xl leading-snug`}
-        />
-      </Field>
-
+        aria-describedby="market-question-note"
+        rows={3}
+        maxLength={TITLE_MAX}
+        value={title}
+        disabled={create.isPending}
+        placeholder="What's your question?"
+        onChange={(event) => edit(setTitle)(event.target.value.replace(/\s*\n\s*/g, " "))}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") event.preventDefault();
+        }}
+        className={`${field} resize-none py-4 font-display text-xl leading-snug`}
+      />
       <Field
         id="market-closes"
         label="Closes"
@@ -205,21 +209,12 @@ function Form({ titleParam, deadlineParam }: { titleParam: string | null; deadli
         </div>
       </Field>
 
-      <dl className="space-y-3 border-t border-white/10 pt-8 text-sm">
-        <Row label="Starting odds" value="50% YES · 50% NO" />
-        <Row label="Protocol fee" value={formatEth(PROTOCOL_FEE)} />
-        <Row label="Opens the pool with" value={amount && !tooLow ? formatEth(amount - PROTOCOL_FEE) : "–"} />
-        <div className="flex items-baseline justify-between gap-4 border-t border-white/10 pt-3">
-          <dt className="font-medium text-white">You pay</dt>
-          <dd className="font-mono text-base font-medium tabular-nums">{amount ? formatEth(amount) : "–"}</dd>
-        </div>
-      </dl>
-
       <div>
         {address ? (
           <button
             type="submit"
             disabled={!canCreate}
+            aria-describedby={showBlocker ? "create-blocker" : undefined}
             className={`h-12 w-full rounded-full bg-brand font-medium text-black disabled:cursor-not-allowed disabled:opacity-40 ${focusRing}`}
           >
             {create.isPending ? "Creating market…" : "Create market"}
@@ -228,13 +223,19 @@ function Form({ titleParam, deadlineParam }: { titleParam: string | null; deadli
           <ConnectPrompt>Sign in to create a market.</ConnectPrompt>
         )}
         <div className="mt-3 min-h-5">
-          <TxStatus
-            isPending={create.isPending}
-            isSuccess={create.isSuccess}
-            error={create.error}
-            hash={create.hash}
-            success="Market created."
-          />
+          {showBlocker ? (
+            <p id="create-blocker" className="text-sm text-white/50">
+              {blocker}
+            </p>
+          ) : (
+            <TxStatus
+              isPending={create.isPending}
+              isSuccess={create.isSuccess}
+              error={create.error}
+              hash={create.hash}
+              success="Market created."
+            />
+          )}
         </div>
       </div>
     </form>
@@ -250,6 +251,7 @@ function Field({
   aside,
   group,
   children,
+  className
 }: {
   /** The control's id (or, for a group, the group's); its hint and error get `${id}-note`. */
   id: string;
@@ -260,6 +262,7 @@ function Field({
   /** The content is several buttons rather than one input, so the label is a group heading (no `aside`). */
   group?: boolean;
   children: ReactNode;
+  className?: string
 }) {
   const note = `${id}-note`;
   const message = (
@@ -279,7 +282,7 @@ function Field({
   }
   return (
     <div>
-      <div className="mb-2 flex items-baseline justify-between gap-4">
+      <div className={`${className} mb-2 flex items-baseline justify-between gap-4`}>
         <label htmlFor={id} className={monoLabel}>
           {label}
         </label>

@@ -4,6 +4,12 @@ import type { marketplaceFactoryAbi } from "@/lib/contracts/generated";
 /** A market as stored on-chain: the return value of MarketplaceFactory.getMarket. */
 export type MarketData = ContractFunctionReturnType<typeof marketplaceFactoryAbi, "view", "getMarket">;
 
+/** An escrow as stored on-chain: the return value of MarketplaceFactory.getEscrowMarket. */
+export type EscrowMarketData = ContractFunctionReturnType<typeof marketplaceFactoryAbi, "view", "getEscrowMarket">;
+
+/** The contract's EscrowStatus enum. */
+export const EscrowStatus = { Open: 0, Closed: 1 } as const;
+
 export type Market = MarketData & {
   /** Chance of YES implied by the pool's current price, from 0 to 1. Null if it has no price. */
   yesProbability: number | null;

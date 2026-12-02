@@ -77,6 +77,24 @@ export function placeBet(
   return execute(config, { functionName: "betMarket", args: [marketId, side === Outcome.Yes], value: amount }, onSubmitted);
 }
 
+/** Accepts one side of an escrow and pays the exact stake required for its current stage. */
+export function acceptEscrowMarket(
+  config: Config,
+  { escrowId, decision, value }: { escrowId: bigint; decision: boolean; value: bigint },
+  onSubmitted?: OnSubmitted,
+): Promise<{ receipt: TransactionReceipt; marketId: bigint | null }> {
+  return (async () => {
+    const factory = requireMarketplaceFactory();
+    const receipt = await execute(config, { functionName: "acceptEscrowMarket", args: [escrowId, decision], value }, onSubmitted);
+    const [created] = parseEventLogs({
+      abi: factory.abi,
+      eventName: "MarketCreated",
+      logs: receipt.logs.filter((log) => isAddressEqual(log.address, factory.address)),
+    });
+    return { receipt, marketId: created?.args.marketplaceID ?? null };
+  })();
+}
+
 /** Proposes how a market resolved, paying the outcome fee. */
 export function proposeOutcome(
   config: Config,

@@ -13,10 +13,21 @@ export const marketplaceFactoryAbi = [
       },
       { name: '_multiSig', internalType: 'address', type: 'address' },
       { name: '_chainlinkCre', internalType: 'address', type: 'address' },
+      { name: '_bot', internalType: 'address', type: 'address' },
     ],
     stateMutability: 'nonpayable',
   },
   { type: 'receive', stateMutability: 'payable' },
+  {
+    type: 'function',
+    inputs: [
+      { name: '_eMarketplaceID', internalType: 'uint256', type: 'uint256' },
+      { name: '_decision', internalType: 'bool', type: 'bool' },
+    ],
+    name: 'acceptEscrowMarket',
+    outputs: [],
+    stateMutability: 'payable',
+  },
   {
     type: 'function',
     inputs: [
@@ -26,6 +37,17 @@ export const marketplaceFactoryAbi = [
     name: 'betMarket',
     outputs: [],
     stateMutability: 'payable',
+  },
+  {
+    type: 'function',
+    inputs: [
+      { name: '_title', internalType: 'string', type: 'string' },
+      { name: '_betAmount', internalType: 'uint256', type: 'uint256' },
+      { name: '_deadline', internalType: 'uint256', type: 'uint256' },
+    ],
+    name: 'createEscrowMarket',
+    outputs: [],
+    stateMutability: 'nonpayable',
   },
   {
     type: 'function',
@@ -53,6 +75,13 @@ export const marketplaceFactoryAbi = [
   },
   {
     type: 'function',
+    inputs: [],
+    name: 'eMarketplaceID',
+    outputs: [{ name: '', internalType: 'uint256', type: 'uint256' }],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
     inputs: [
       { name: '_marketplaceID', internalType: 'uint256', type: 'uint256' },
       {
@@ -73,6 +102,37 @@ export const marketplaceFactoryAbi = [
     name: 'finaliseUndisputedMarket',
     outputs: [],
     stateMutability: 'nonpayable',
+  },
+  {
+    type: 'function',
+    inputs: [
+      { name: '_eMarketplaceID', internalType: 'uint256', type: 'uint256' },
+    ],
+    name: 'getEscrowMarket',
+    outputs: [
+      {
+        name: '',
+        internalType: 'struct IMarketplaceFactory.EscrowMarket',
+        type: 'tuple',
+        components: [
+          { name: 'eMarketplaceID', internalType: 'uint256', type: 'uint256' },
+          { name: 'title', internalType: 'string', type: 'string' },
+          { name: 'user1', internalType: 'address', type: 'address' },
+          { name: 'user1Decision', internalType: 'bool', type: 'bool' },
+          { name: 'seedAmount', internalType: 'uint256', type: 'uint256' },
+          { name: 'user2', internalType: 'address', type: 'address' },
+          { name: 'betAmount', internalType: 'uint256', type: 'uint256' },
+          { name: 'deadline', internalType: 'uint256', type: 'uint256' },
+          { name: 'escrowExpiry', internalType: 'uint256', type: 'uint256' },
+          {
+            name: 'status',
+            internalType: 'enum IMarketplaceFactory.EscrowStatus',
+            type: 'uint8',
+          },
+        ],
+      },
+    ],
+    stateMutability: 'view',
   },
   {
     type: 'function',
@@ -125,6 +185,7 @@ export const marketplaceFactoryAbi = [
               },
             ],
           },
+          { name: 'B', internalType: 'uint256', type: 'uint256' },
           { name: 'yesToken', internalType: 'address', type: 'address' },
           { name: 'noToken', internalType: 'address', type: 'address' },
           {
@@ -192,6 +253,15 @@ export const marketplaceFactoryAbi = [
   },
   {
     type: 'function',
+    inputs: [
+      { name: '_hookAddress', internalType: 'address', type: 'address' },
+    ],
+    name: 'setHookAddress',
+    outputs: [],
+    stateMutability: 'nonpayable',
+  },
+  {
+    type: 'function',
     inputs: [{ name: 'data', internalType: 'bytes', type: 'bytes' }],
     name: 'unlockCallback',
     outputs: [{ name: '', internalType: 'bytes', type: 'bytes' }],
@@ -204,6 +274,8 @@ export const marketplaceFactoryAbi = [
     outputs: [],
     stateMutability: 'nonpayable',
   },
+  { type: 'event', anonymous: false, inputs: [], name: 'EscrowMarketAccepted' },
+  { type: 'event', anonymous: false, inputs: [], name: 'EscrowMarketCreated' },
   {
     type: 'event',
     anonymous: false,
@@ -221,7 +293,12 @@ export const marketplaceFactoryAbi = [
         type: 'uint256',
         indexed: false,
       },
-      { name: 'user', internalType: 'address', type: 'address', indexed: true },
+      {
+        name: 'user',
+        internalType: 'address',
+        type: 'address',
+        indexed: false,
+      },
       {
         name: 'pool',
         internalType: 'struct PoolKey',
@@ -357,11 +434,16 @@ export const marketplaceFactoryAbi = [
     ],
     name: 'OutcomeProposed',
   },
+  { type: 'error', inputs: [], name: 'BotOnlyAccess' },
   { type: 'error', inputs: [], name: 'CannotBeUnresolved' },
   { type: 'error', inputs: [], name: 'DisputedOutcomeCannotBeProposed' },
+  { type: 'error', inputs: [], name: 'EscrowMustBeOpen' },
+  { type: 'error', inputs: [], name: 'HookAddressNotSet' },
   { type: 'error', inputs: [], name: 'InsufficientBetAmount' },
+  { type: 'error', inputs: [], name: 'InsufficientEscrowBetAmount' },
   { type: 'error', inputs: [], name: 'InsufficientProposeFee' },
   { type: 'error', inputs: [], name: 'InsufficientSetupFee' },
+  { type: 'error', inputs: [], name: 'InvalidEMarketplaceID' },
   { type: 'error', inputs: [], name: 'InvalidMarketplaceID' },
   { type: 'error', inputs: [], name: 'MarketEnded' },
   { type: 'error', inputs: [], name: 'MarketStillUnresolved' },
@@ -371,10 +453,12 @@ export const marketplaceFactoryAbi = [
   { type: 'error', inputs: [], name: 'MarketplaceDisputed' },
   { type: 'error', inputs: [], name: 'MarketplaceResolved' },
   { type: 'error', inputs: [], name: 'NoTokensToRedeem' },
+  { type: 'error', inputs: [], name: 'NotEnoughSetupEscrowMarket' },
   { type: 'error', inputs: [], name: 'NotPoolManager' },
   { type: 'error', inputs: [], name: 'OnlyChainlinkCreAccess' },
   { type: 'error', inputs: [], name: 'OnlyMultiSigAccess' },
   { type: 'error', inputs: [], name: 'OnlyOwnerAccess' },
   { type: 'error', inputs: [], name: 'RedeemETHFailed' },
+  { type: 'error', inputs: [], name: 'SideAlreadyTaken' },
   { type: 'error', inputs: [], name: 'TitleNotLongEnough' },
 ] as const

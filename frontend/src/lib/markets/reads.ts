@@ -13,7 +13,54 @@ import type { Config } from "wagmi";
 import { readContracts } from "wagmi/actions";
 import { appChain } from "@/lib/chain";
 import { requireMarketplaceFactory } from "@/lib/contracts/marketplaceFactory";
-import { getPoolReserves, getYesProbability, type Market, type MarketData, type TokenAmounts } from "./market";
+import { getPoolReserves, getYesProbability, type EscrowMarketData, type Market, type MarketData, type TokenAmounts } from "./market";
+
+/** One escrow, or null if no escrow has this id. */
+export async function fetchEscrowMarket(config: Config, id: bigint): Promise<EscrowMarketData | null> {
+  const factory = requireMarketplaceFactory();
+  const market = await readContracts(config, {
+    allowFailure: false,
+    contracts: [{ ...factory, functionName: "getEscrowMarket", args: [id] }],
+  }).then(([result]) => result);
+  // Unknown ids return a zeroed struct instead of reverting.
+  return market.eMarketplaceID === 0n ? null : market;
+}
+
+/** Finds the market created when an escrow was filled, using fields copied on-chain. */
+export async function fetchMarketForEscrow(config: Config, escrow: EscrowMarketData): Promise<bigint | null> {
+  const factory = requireMarketplaceFactory();
+  const nextId = await readContracts(config, {
+    allowFailure: false,
+    contracts: [{ ...factory, functionName: "marketplaceID" }],
+  }).then(([result]) => result);
+  const count = Number(nextId - 1n);
+  if (count <= 0) return null;
+
+  // An escrow-created market copies these exact values. Scanning newest-first also
+  // handles ordinary markets created between escrow creation and its final acceptance.
+  const expectedBalance = escrow.seedAmount + escrow.betAmount * 2n;
+  const matches: bigint[] = [];
+  // Keep each multicall at a practical size even when the factory has many markets.
+  for (let offset = 0; offset < count; offset += 100) {
+    const length = Math.min(100, count - offset);
+    const ids = Array.from({ length }, (_, index) => nextId - 1n - BigInt(offset + index));
+    const markets = await readContracts(config, {
+      allowFailure: false,
+      contracts: ids.map((id) => ({ ...factory, functionName: "getMarket", args: [id] }) as const),
+    });
+    for (const market of markets) {
+      if (
+        market.title === escrow.title &&
+        market.initializer.toLowerCase() === escrow.user1.toLowerCase() &&
+        market.deadline === escrow.deadline &&
+        market.balance === expectedBalance
+      ) matches.push(market.marketplaceID);
+    }
+  }
+  // The contract doesn't persist an escrow → market ID. Avoid guessing if copied fields
+  // match more than one market; the accepting transaction itself provides the exact ID.
+  return matches.length === 1 ? matches[0] : null;
+}
 
 // Reads go through the app chain's RPC (every call carries its chainId), so they work
 // without a connected wallet and whatever network the wallet is on.

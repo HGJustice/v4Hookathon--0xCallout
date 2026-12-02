@@ -7,7 +7,7 @@ const CONTRACT = new URL("../../contracts/src/Marketplace/MarketplaceFactory.sol
 const FRONTEND = new URL("../src/lib/protocol.ts", import.meta.url);
 
 // FEES key in protocol.ts → constant name in the contract.
-const PAIRS = { marketSetup: "MARKET_SETUP_FEE", protocol: "PROTOCOL_FEE", outcome: "PROPOSE_OUTCOME_FEE" };
+const PAIRS = { marketSetup: "MARKET_SETUP_FEE", protocol: "PROTOCOL_FEE", outcome: "PROPOSE_OUTCOME_FEE", escrowSeed: "MIN_SEED" };
 
 if (!existsSync(CONTRACT)) {
   console.warn("check-fees: contracts/ not found next to frontend/, skipping.");
